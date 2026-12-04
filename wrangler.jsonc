@@ -1,0 +1,66 @@
+﻿{
+  // Cloudflare Workers 配置
+  // 部署前请替换 KV / D1 的占位 ID，并把 ADMIN_TOKEN / INTERNAL_TOKEN 换成自己的
+  "name": "proxy_sum_workers",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    // 每 2 分钟唤醒；一次扇出 20 个子任务 × 40 条 = 800 条
+    "crons": ["*/2 * * * *"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "PROXIES",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "proxy-pool",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "services": [
+    {
+      // Worker 自调用（扇出）必须走 service binding，fetch 自己的域名会 522
+      "binding": "SELF",
+      "service": "proxy_sum_workers"
+    }
+  ],
+  "vars": {
+    // 聚合间隔（分钟）
+    "REFRESH_MINUTES": "2",
+    // 单次 invocation 测活条数（免费版 50 subrequest，40 安全）
+    "CHECK_BATCH": "40",
+    // 单个代理超时
+    "TIMEOUT_MS": "4000",
+    // 每个源分片上限
+    "MAX_SHARD": "8000",
+    "MAX_ALIVE": "1000",
+    "MAX_JUNK": "2000",
+    "ALIVE_TTL_HOURS": "12",
+    "JUNK_TTL_HOURS": "12",
+    // 连续失败多少次才踢出存活池
+    "ALIVE_TOLERANCE": "3",
+    // 每 N 轮抓一次源
+    "FETCH_EVERY": "8",
+    "SOURCE_BATCH": "1",
+    "MAX_SOURCE_CHARS": "300000",
+    // 同时打开的 socket 数（Workers 上限 6）
+    "CONCURRENCY": "6",
+    // 家宽/机房 + 国家码判定
+    "CLASSIFY": "1",
+    // 扇出子任务数量（×40 条/个）
+    "FANOUT": "20",
+    // 子任务鉴权
+    "INTERNAL_TOKEN": "change-me-internal-token",
+    // 父任务回调地址（有 SELF service binding 时可为空）
+    "SELF_URL": "",
+    // 管理员 token
+    "ADMIN_TOKEN": "change-me-admin-token"
+  }
+}
